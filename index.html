@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Quản lý nhiệm vụ">
-<title>Quản lý nhiệm vụ Phòng VH-XH – V2</title>
+<meta name="apple-mobile-web-app-title" content="Quản lý nhiệm vụ công việc">
+<title>Quản lý nhiệm vụ công việc</title>
 <style>
 :root{
   --bg:#f4f6fa;--surface:#fff;--surface2:#f8fafc;--line:#e4e8f0;--text:#1b2433;--muted:#667085;
@@ -446,6 +446,32 @@ input[type=time]:focus{border-color:var(--brand2);box-shadow:0 0 0 3px color-mix
 #cloudBoot div{display:flex;align-items:center;gap:10px}
 #cloudBoot i{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:cbspin .8s linear infinite}
 @keyframes cbspin{to{transform:rotate(360deg)}}
+/* ---- Nút menu 3 gạch (điện thoại) ---- */
+#menuBtn .burger{position:relative;display:block;width:20px;height:16px;transition:transform .2s ease}
+#menuBtn .burger i{position:absolute;left:0;height:2.5px;border-radius:3px;background:linear-gradient(90deg,var(--brand),var(--brand2));transform-origin:center;transition:transform .42s cubic-bezier(.68,-.5,.27,1.5),width .3s ease,left .3s ease,top .3s ease,opacity .2s ease,background .3s ease}
+#menuBtn .burger i:nth-child(1){top:0;width:20px}
+#menuBtn .burger i:nth-child(2){top:6.75px;width:13px;left:7px}
+#menuBtn .burger i:nth-child(3){top:13.5px;width:16px}
+#menuBtn:hover .burger i:nth-child(2),#menuBtn:focus-visible .burger i:nth-child(2){width:20px;left:0}
+#menuBtn:hover .burger i:nth-child(3),#menuBtn:focus-visible .burger i:nth-child(3){width:20px}
+#menuBtn:active .burger{transform:scale(.82)}
+#menuBtn::after{content:"";position:absolute;inset:-4px;border-radius:14px;border:2px solid var(--brand2);opacity:0;pointer-events:none}
+#menuBtn.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;box-shadow:0 6px 18px color-mix(in srgb,var(--brand) 42%,transparent)}
+#menuBtn.on::after{animation:burgerRing .65s ease-out}
+#menuBtn.on .burger i{background:#fff}
+#menuBtn.on .burger i:nth-child(1){top:6.75px;width:20px;transform:rotate(45deg)}
+#menuBtn.on .burger i:nth-child(2){opacity:0;transform:translateX(-12px) scaleX(.2)}
+#menuBtn.on .burger i:nth-child(3){top:6.75px;width:20px;transform:rotate(-45deg)}
+@keyframes burgerRing{0%{opacity:.75;transform:scale(.85)}100%{opacity:0;transform:scale(1.4)}}
+@keyframes maskIn{from{opacity:0}to{opacity:1}}
+@keyframes navIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@media (max-width:900px){
+  aside{transition:left .4s cubic-bezier(.22,1,.36,1),box-shadow .4s ease}
+  #sideMask{animation:maskIn .3s ease both;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  aside.open .nav a{animation:navIn .5s cubic-bezier(.22,1,.36,1) backwards}
+  aside.open .nav a:nth-child(1){animation-delay:.06s}aside.open .nav a:nth-child(2){animation-delay:.1s}aside.open .nav a:nth-child(3){animation-delay:.14s}aside.open .nav a:nth-child(4){animation-delay:.18s}aside.open .nav a:nth-child(5){animation-delay:.22s}aside.open .nav a:nth-child(6){animation-delay:.26s}aside.open .nav a:nth-child(7){animation-delay:.3s}aside.open .nav a:nth-child(8){animation-delay:.34s}
+}
+@media (prefers-reduced-motion:reduce){#menuBtn .burger,#menuBtn .burger i,aside{transition:none!important}#menuBtn.on::after,aside.open .nav a,#sideMask{animation:none!important}}
 </style>
 </head>
 <body>
@@ -492,7 +518,7 @@ input[type=time]:focus{border-color:var(--brand2);box-shadow:0 0 0 3px color-mix
   </aside>
   <main>
     <header class="top">
-      <button class="icon-btn" id="menuBtn" data-act="menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      <button class="icon-btn" id="menuBtn" data-act="menu" aria-label="Mở menu" aria-expanded="false"><span class="burger"><i></i><i></i><i></i></span></button>
       <h2 id="ptitle"></h2><div class="sp"></div>
       <span id="syncBadge" class="sync local" title="Chế độ cục bộ"><i></i><em>Cục bộ</em></span>
       <button class="icon-btn" data-act="theme" title="Giao diện sáng/tối"><svg class="i"><use href="#i-moon"/></svg></button>
@@ -664,7 +690,7 @@ const KEY="pvhx_taskapp_v2_local", SKEY="pvhx_session_v2_local";
 const FB={ready:false,db:null,authOk:false,status:"local",aborted:false,last:{users:{},tasks:{},meetings:{},notes:{},settings:""},timer:null,pushP:null,again:false};
 let DB; try{DB=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){DB=null}
 if(!DB||!DB.users) DB=seedDB();
-const DEF_SET={orgName:"Phòng Văn hóa - Xã hội",appName:"Quản lý nhiệm vụ",logo:"VH",loginTitle:"Hệ thống giao nhiệm vụ & kiểm soát thực hiện công việc",
+const DEF_SET={orgName:"Phòng Văn hóa - Xã hội",appName:"Quản lý nhiệm vụ công việc",logo:"VH",loginTitle:"Hệ thống giao nhiệm vụ & kiểm soát thực hiện công việc",
  loginDesc:"Giao việc theo phân công nhiệm vụ, theo dõi tiến độ, phê duyệt và đánh giá hiệu suất từng cá nhân.",
  feats:["📋 Giao việc theo lĩnh vực","⏱ Cảnh báo quá hạn tự động","✅ Duyệt & chấm điểm kết quả","📊 Dashboard & xếp loại KPI"],showAccounts:true};
 const ADMIN_DEF={title:"Quản trị viên",mandate:"Quản trị hệ thống, có đầy đủ quyền hạn như Trưởng phòng: giao việc, theo dõi, phê duyệt, đánh giá hiệu suất toàn Phòng và chỉnh sửa toàn bộ nội dung.",duties:["Chỉ đạo, điều hành chung","Quản trị hệ thống"]};
@@ -673,7 +699,7 @@ function ensureAdmin(){
   return false;
 }
 function normalize(){
-  DB.settings=Object.assign({},DEF_SET,DB.settings||{});
+  DB.settings=Object.assign({},DEF_SET,DB.settings||{});if(DB.settings.appName==="Quản lý nhiệm vụ")DB.settings.appName=DEF_SET.appName;
   DB.users.forEach((u,i)=>{if(u.ord===undefined)u.ord=u.role==="admin"?-1:i});
   ensureAdmin();
   DB.users.forEach(u=>{if(u.role==="admin"){if(u.pass===hash("admin"))u.pass=hash(DEFAULT_PW);if(!u.duties||!u.duties.length){u.duties=ADMIN_DEF.duties.slice();if(!u.mandate||u.mandate.startsWith("Quản trị toàn bộ"))u.mandate=ADMIN_DEF.mandate}}});
@@ -837,6 +863,11 @@ function applySettings(){
   set("sOrg",c.orgName);set("sApp",c.appName);set("sLogo",c.logo);set("lLogo2",c.logo);set("lOrg2",c.orgName);set("lOrg3",c.orgName);set("lOrg4",c.orgName);set("lLogo",c.logo);set("lTitle",c.loginTitle);set("lDesc",c.loginDesc);
   const f=document.getElementById("lFeat");if(f)f.innerHTML=c.feats.filter(Boolean).map(x=>`<div>${esc(x)}</div>`).join("");
 }
+function setMenu(o){
+  const sd=$("#side"),mk=$("#sideMask"),b=$("#menuBtn");if(!sd||!mk)return;
+  sd.classList.toggle("open",!!o);mk.classList.toggle("hide",!o);
+  if(b){b.classList.toggle("on",!!o);b.setAttribute("aria-expanded",o?"true":"false");b.setAttribute("aria-label",o?"Đóng menu":"Mở menu")}
+}
 function renderShell(){applySettings();
   const pendingReview=isLead(S.me)?scope().filter(t=>t.status==="review"&&canManage(t)).length:0;
   const mineOver=DB.tasks.filter(t=>isOverdue(t)&&(isLead(S.me)||isMine(t))).length;
@@ -845,7 +876,7 @@ function renderShell(){applySettings();
   $("#ptitle").textContent=TITLES[S.route]||"";
   const un=DB.notes.filter(n=>n.to===S.me.id&&!n.read).length;
   const dot=$("#bellDot");dot.textContent=un;dot.classList.toggle("hide",!un);
-  $("#side").classList.remove("open");$("#sideMask").classList.add("hide");
+  setMenu(false);
 }
 function render(){
   if(!S.me)return;
@@ -1490,7 +1521,7 @@ document.addEventListener("click",e=>{
     case"fill":$("#lu").value=d.u;$("#lp").value=DEFAULT_PW;$("#lp").focus();break;
     case"pw":{const i=$("#lp"),h=i.type==="password";i.type=h?"text":"password";el.querySelector("use").setAttribute("href",h?"#i-eyeoff":"#i-eye");i.focus();break}
     case"logout":logout();break;
-    case"menu":{const o=$("#side").classList.toggle("open");$("#sideMask").classList.toggle("hide",!o);break}
+    case"menu":setMenu(!$("#side").classList.contains("open"));break;
     case"go":e.preventDefault();go(d.r);break;
     case"theme":setTheme(curTheme()==="dark"?"light":"dark");if(S.route==="settings")render();break;
     case"settheme":setTheme(d.t);render();break;
@@ -1545,7 +1576,8 @@ document.addEventListener("change",e=>{
   if(id==="fs"){S.fStatus=e.target.value;render()}if(id==="fp"){S.fPrio=e.target.value;render()}if(id==="fu"){S.fUser=e.target.value;render()}
   if(id==="restoreF"){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.tasks)throw 0;DB=d;normalize();save();toast("Đã khôi phục");flush().then(()=>setTimeout(()=>location.reload(),400))}catch(x){toast("File sao lưu không hợp lệ")}};r.readAsText(f)}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();setMenu(false)}});
+window.addEventListener("resize",()=>{if(innerWidth>900)setMenu(false)});
 /* ripple effect */
 document.addEventListener("pointerdown",e=>{
   const el=e.target.closest(".btn,.icon-btn,.seg button");if(!el||el.disabled||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
