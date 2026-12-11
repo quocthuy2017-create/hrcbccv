@@ -472,6 +472,20 @@ input[type=time]:focus{border-color:var(--brand2);box-shadow:0 0 0 3px color-mix
   aside.open .nav a:nth-child(1){animation-delay:.06s}aside.open .nav a:nth-child(2){animation-delay:.1s}aside.open .nav a:nth-child(3){animation-delay:.14s}aside.open .nav a:nth-child(4){animation-delay:.18s}aside.open .nav a:nth-child(5){animation-delay:.22s}aside.open .nav a:nth-child(6){animation-delay:.26s}aside.open .nav a:nth-child(7){animation-delay:.3s}aside.open .nav a:nth-child(8){animation-delay:.34s}
 }
 @media (prefers-reduced-motion:reduce){#menuBtn .burger,#menuBtn .burger i,aside{transition:none!important}#menuBtn.on::after,aside.open .nav a,#sideMask{animation:none!important}}
+/* ---- Đèn chạy quanh nút menu ---- */
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+#menuBtn{--l1:var(--brand2);--l2:#22d3ee}
+#menuBtn::before{content:"";position:absolute;inset:-3px;border-radius:13px;padding:2.5px;pointer-events:none;z-index:-1;
+  background:conic-gradient(from var(--ang),transparent 0deg,var(--l1) 70deg,#fff 71deg,transparent 72deg,transparent 180deg,var(--l2) 250deg,#fff 251deg,transparent 252deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  animation:burgerSpin 2.4s linear infinite}
+#menuBtn:not(.on){animation:burgerGlow 2.4s ease-in-out infinite}
+#menuBtn.on{--l1:#fff;--l2:#fde68a}
+#menuBtn.on::before{animation-duration:1.2s}
+@keyframes burgerSpin{to{--ang:360deg}}
+@keyframes burgerGlow{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 14px 1px color-mix(in srgb,var(--brand2) 38%,transparent)}}
+@media (prefers-reduced-motion:reduce){#menuBtn::before{animation:none}#menuBtn:not(.on){animation:none}}
 </style>
 </head>
 <body>
