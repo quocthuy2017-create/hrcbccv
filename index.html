@@ -420,6 +420,32 @@ input:focus,select:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 
 }
 @media (prefers-reduced-motion:reduce){.orb,.lg-card::before{animation:none!important}}
 @media print{aside,.top,.toolbar,.pagehead .btn,.no-print{display:none!important}#app{display:block}.page{padding:0}body{background:#fff}}
+/* ---- Nội dung cuộc họp ---- */
+.g4{grid-template-columns:repeat(4,1fr)}
+input[type=time]{width:100%;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);outline:none}
+input[type=time]:focus{border-color:var(--brand2);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand2) 20%,transparent)}
+.mt-sec{margin-bottom:18px}
+.mt-sec h4{margin:0 0 8px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mt-sec h4 .sp{flex:1}
+.mt-box{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre-wrap;line-height:1.6}
+.mt-info{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 20px}
+.mt-info small{display:block;color:var(--muted);font-size:11.5px;font-weight:600;margin-bottom:2px}
+.mi-row{display:grid;grid-template-columns:1fr 190px 150px 36px;gap:8px;margin-bottom:8px;align-items:center}
+@media (max-width:900px){.g4{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.mt-info{grid-template-columns:1fr}.mi-row{grid-template-columns:1fr 1fr}.mi-row .mi-t{grid-column:1/-1}}
+/* ---- Trạng thái đồng bộ Firebase ---- */
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.sync.online i{background:var(--done)}.sync.online{color:var(--done)}
+.sync.saving i,.sync.connecting i{background:var(--warn);animation:syncp 1s infinite}.sync.saving,.sync.connecting{color:var(--warn)}
+.sync.error i{background:var(--over)}.sync.error{color:var(--over);cursor:pointer}
+.sync.local{cursor:pointer}
+@keyframes syncp{50%{opacity:.3}}
+@media (max-width:700px){.sync em{display:none}.sync{padding:6px}}
+#cloudBoot{position:fixed;inset:0;z-index:300;background:var(--surface2,#f4f6fb);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--muted)}
+#cloudBoot div{display:flex;align-items:center;gap:10px}
+#cloudBoot i{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:cbspin .8s linear infinite}
+@keyframes cbspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -468,6 +494,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 
     <header class="top">
       <button class="icon-btn" id="menuBtn" data-act="menu"><svg class="i"><use href="#i-menu"/></svg></button>
       <h2 id="ptitle"></h2><div class="sp"></div>
+      <span id="syncBadge" class="sync local" title="Chế độ cục bộ"><i></i><em>Cục bộ</em></span>
       <button class="icon-btn" data-act="theme" title="Giao diện sáng/tối"><svg class="i"><use href="#i-moon"/></svg></button>
       <button class="icon-btn" data-act="bell" title="Thông báo"><svg class="i"><use href="#i-bell"/></svg><span class="dot hide" id="bellDot"></span></button>
     </header>
@@ -501,8 +528,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 
 <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 <symbol id="i-org" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></symbol>
+<symbol id="i-meet" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 11h8M8 15h8"/></symbol>
 </defs></svg>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
 /* ============ UTIL ============ */
@@ -625,12 +656,12 @@ function seedDB(){
   // overdue examples were set above through due dates; add sample notifications and logs
   notes.push({id:uid(),to:"u_nho",text:"Hồng Tâm đã nộp báo cáo: Kế hoạch bồi dưỡng nhân viên 2027",at:off(-3)+" 10:20",read:false,taskId:tasks.find(t=>t.code==="NV-0011").id});
   logs.push({at:nowStr(),uid:"u_nho",text:"Khởi tạo hệ thống với dữ liệu mẫu"});
-  return {v:1,users,tasks,notes,logs,theme:null,settings:null};
+  return {v:1,users,tasks,notes,logs,meetings:makeSampleMeetings(),theme:null,settings:null};
 }
 
 /* ============ STORE ============ */
 const KEY="pvhx_taskapp_v2_local", SKEY="pvhx_session_v2_local";
-const FB={ready:false,db:null,last:{users:{},tasks:{},notes:{},logs:{},settings:""},timer:null};
+const FB={ready:false,db:null,authOk:false,status:"local",aborted:false,last:{users:{},tasks:{},meetings:{},notes:{},settings:""},timer:null,pushP:null,again:false};
 let DB; try{DB=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){DB=null}
 if(!DB||!DB.users) DB=seedDB();
 const DEF_SET={orgName:"Phòng Văn hóa - Xã hội",appName:"Quản lý nhiệm vụ",logo:"VH",loginTitle:"Hệ thống giao nhiệm vụ & kiểm soát thực hiện công việc",
@@ -647,10 +678,10 @@ function normalize(){
   ensureAdmin();
   DB.users.forEach(u=>{if(u.role==="admin"){if(u.pass===hash("admin"))u.pass=hash(DEFAULT_PW);if(!u.duties||!u.duties.length){u.duties=ADMIN_DEF.duties.slice();if(!u.mandate||u.mandate.startsWith("Quản trị toàn bộ"))u.mandate=ADMIN_DEF.mandate}}});
   DB.users.sort((a,b)=>a.ord-b.ord);
-  DB.logs.forEach(l=>{if(!l.id)l.id=uid()});DB.notes.forEach(n=>{if(!n.id)n.id=uid()});
+  DB.logs.forEach(l=>{if(!l.id)l.id=uid()});DB.notes.forEach(n=>{if(!n.id)n.id=uid()});if(!Array.isArray(DB.meetings))DB.meetings=[];DB.meetings.forEach(m=>{m.attendees=m.attendees||[];m.attend=m.attend||{};m.status=m.status||"scheduled";m.items=(m.items||[]).map(i=>Object.assign({},i,{id:i.id||uid()}))});
 }
 normalize();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const save=()=>{saveLocal();if(typeof scheduleSync==="function")scheduleSync()};
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
 
 const S={calDay:null,dirty:false,me:null,route:"dashboard",period:"quarter",view:"list",fStatus:"",fPrio:"",fUser:"",q:"",calMonth:today().slice(0,7),teamView:"cards",perfUser:null,dropOpen:false,logQ:""};
@@ -793,13 +824,13 @@ function showLogin(){
 /* ============ NAV / ROUTER ============ */
 const NAV=()=>{
   const lead=isLead(S.me);
-  const items=[["dashboard","dash","Tổng quan"],["tasks","tasks",lead?"Quản lý nhiệm vụ":"Việc của tôi"],["calendar","cal","Lịch công việc"],["team","team",lead?"Nhân sự & phân công":"Phân công nhiệm vụ"]];
+  const items=[["dashboard","dash","Tổng quan"],["tasks","tasks",lead?"Quản lý nhiệm vụ":"Việc của tôi"],["calendar","cal","Lịch công việc"],["meetings","meet","Nội dung cuộc họp"],["team","team",lead?"Nhân sự & phân công":"Phân công nhiệm vụ"]];
   if(lead)items.push(["performance","perf","Đánh giá hiệu suất-KPIs"]);
   if(isAdmin(S.me))items.push(["admin","org","Quản trị nội dung"]);
   items.push(["settings","set","Tài khoản & hệ thống"]);
   return items;
 };
-const TITLES={dashboard:"Tổng quan",tasks:"Nhiệm vụ",calendar:"Lịch công việc",team:"Nhân sự & phân công nhiệm vụ",performance:"Đánh giá hiệu suất-KPIs",admin:"Quản trị nội dung",settings:"Tài khoản & hệ thống"};
+const TITLES={dashboard:"Tổng quan",tasks:"Nhiệm vụ",calendar:"Lịch công việc",meetings:"Nội dung cuộc họp",team:"Nhân sự & phân công nhiệm vụ",performance:"Đánh giá hiệu suất-KPIs",admin:"Quản trị nội dung",settings:"Tài khoản & hệ thống"};
 function applySettings(){
   const c=DB.settings;document.title=c.appName+" – "+c.orgName;
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
@@ -820,7 +851,7 @@ function render(){
   if(!S.me)return;
   if(!NAV().some(n=>n[0]===S.route))S.route="dashboard";
   renderShell();
-  const pg={dashboard:pgDashboard,tasks:pgTasks,calendar:pgCalendar,team:pgTeam,performance:pgPerf,admin:pgAdmin,settings:pgSettings}[S.route];
+  const pg={dashboard:pgDashboard,tasks:pgTasks,calendar:pgCalendar,meetings:pgMeetings,team:pgTeam,performance:pgPerf,admin:pgAdmin,settings:pgSettings}[S.route];
   $("#page").innerHTML=pg();labelTables($("#page"));
   if(S.route==="tasks")bindKanban();
 }
@@ -1179,7 +1210,7 @@ function pgSettings(){
     <button class="btn pri" data-act="changepw">Đổi mật khẩu</button></div>
    <div class="card"><h3>Giao diện</h3><div class="seg"><button class="${curTheme()==="light"?"on":""}" data-act="settheme" data-t="light">Sáng</button><button class="${curTheme()==="dark"?"on":""}" data-act="settheme" data-t="dark">Tối</button></div></div>
    ${isHead(u)?`<div class="card"><h3>Dữ liệu hệ thống</h3><p style="color:var(--muted);margin-top:0;font-size:13px">Dữ liệu lưu trên trình duyệt của máy này. Hãy sao lưu định kỳ.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">${icon("dl")}Sao lưu (JSON)</button><label class="btn">Khôi phục<input type="file" id="restoreF" accept=".json" class="hide"></label><button class="btn danger" data-act="clearTasks">Xóa toàn bộ nhiệm vụ mẫu</button><button class="btn danger" data-act="resetAll">Đặt lại về dữ liệu mẫu</button></div></div>`:""}</div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">${icon("dl")}Sao lưu (JSON)</button><label class="btn">Khôi phục<input type="file" id="restoreF" accept=".json" class="hide"></label><button class="btn danger" data-act="clearTasks">Xóa nhiệm vụ & cuộc họp mẫu</button><button class="btn danger" data-act="resetAll">Đặt lại về dữ liệu mẫu</button></div></div>`:""}</div>`;
 }
 const curTheme=()=>document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
 function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("pvhx_theme",t)}catch(e){}}
@@ -1192,6 +1223,262 @@ function renderDrop(){
   d.innerHTML=`<h3>Thông báo<span class="sub"><a style="cursor:pointer;color:var(--brand)" data-act="readall">Đánh dấu đã đọc</a></span></h3>${l.map(n=>`<div class="nt ${n.read?"":"un"}" data-act="note" data-id="${n.id}" data-t="${n.taskId||""}"><div>${esc(n.text)}<br><small>${fmtT(n.at)}</small></div></div>`).join("")||'<div class="empty">Chưa có thông báo</div>'}`;
   d.classList.toggle("hide",!S.dropOpen);
 }
+
+/* ============ MEETINGS – NỘI DUNG CUỘC HỌP ============ */
+const MTYPES=["Giao ban tuần","Giao ban tháng","Họp chuyên đề","Họp đột xuất","Họp với đơn vị / địa phương","Hội nghị / tập huấn"];
+const MST={sched:{l:"Sắp diễn ra",c:"var(--doing)"},today:{l:"Họp hôm nay",c:"var(--warn)"},pending:{l:"Chờ ghi biên bản",c:"var(--over)"},held:{l:"Đã họp",c:"var(--done)"},cancelled:{l:"Đã hủy",c:"var(--paused)"}};
+const ATT={present:["Có mặt","var(--done)"],excused:["Vắng có phép","var(--warn)"],absent:["Vắng không phép","var(--over)"]};
+Object.assign(S,{mPeriod:"all",mStatus:"",mType:"",mq:""});
+const MT=id=>DB.meetings.find(m=>m.id===id);
+const meetEff=m=>m.status==="cancelled"?"cancelled":m.status==="held"?"held":m.date<today()?"pending":m.date===today()?"today":"sched";
+const mBadge=m=>{const k=meetEff(m);return `<span class="badge" style="--c:${MST[k].c}">${MST[k].l}</span>`};
+const tRange=m=>m.start?m.start+(m.end?" – "+m.end:""):"—";
+const uname=id=>U(id)?shortName(U(id).name):"—";
+const isSecretaryRole=u=>(u.duties||[]).some(d=>/thư ký/i.test(d));
+const meetVisible=m=>isLead(S.me)||m.chairId===S.me.id||m.secretaryId===S.me.id||m.createdBy===S.me.id||m.attendees.includes(S.me.id);
+const canCreateMeet=()=>isLead(S.me)||isSecretaryRole(S.me);
+const canEditMeet=m=>isHead(S.me)||m.createdBy===S.me.id||m.secretaryId===S.me.id||(S.me.role==="deputy"&&m.chairId===S.me.id);
+const canDelMeet=m=>isHead(S.me)||m.createdBy===S.me.id;
+const hasTask=it=>!!(it.taskId&&T(it.taskId));
+
+function makeSampleMeetings(){
+  const D=n=>addDays(today(),n),all=USERS_SEED.map(u=>u.id);
+  const attend={};all.forEach(i=>{attend[i]=i==="u_kngoc"?"excused":"present"});
+  return [
+   {id:uid(),code:"CH-0001",title:"Họp giao ban tuần – đánh giá công việc và triển khai nhiệm vụ mới",type:"Giao ban tuần",date:D(-7),start:"08:00",end:"09:30",place:"Phòng họp của Phòng",chairId:"u_nho",secretaryId:"u_luyen",attendees:all.slice(),attend,guests:"",
+    agenda:"Báo cáo kết quả công việc tuần qua\nTriển khai nhiệm vụ trọng tâm tuần tới\nÝ kiến thảo luận, vướng mắc",
+    content:"1. Các bộ phận báo cáo kết quả thực hiện nhiệm vụ tuần qua; nhìn chung đảm bảo tiến độ.\n2. Một số nhiệm vụ còn chậm do chờ số liệu từ các đơn vị liên quan.\n3. Các ý kiến đề xuất: tăng cường phối hợp giữa các bộ phận, thống nhất mốc báo cáo hằng tuần.",
+    conclusion:"Các bộ phận tiếp tục bám sát kế hoạch, báo cáo kịp thời những việc có nguy cơ chậm. Phân công cụ thể các việc dưới đây, hoàn thành đúng hạn.",
+    items:[{id:uid(),text:"Hoàn thiện báo cáo cải cách hành chính năm 2026",assigneeId:"u_tam",due:D(7),taskId:null},{id:uid(),text:"Tổng hợp số liệu phục vụ quyết toán ngân sách năm 2026",assigneeId:"u_luyen",due:D(5),taskId:null},{id:uid(),text:"Rà soát, cập nhật danh sách người có công nhận quà Tết",assigneeId:"u_ly",due:D(10),taskId:null}],
+    link:"",status:"held",createdBy:"u_nho",createdAt:D(-9)+" 10:00",updatedAt:D(-7)+" 11:00"},
+   {id:uid(),code:"CH-0002",title:"Họp triển khai kế hoạch tổ chức Lễ hội mừng Xuân 2027",type:"Họp chuyên đề",date:D(2),start:"14:00",end:"",place:"Phòng họp của Phòng",chairId:"u_dien",secretaryId:"u_phuoc",attendees:["u_dien","u_phuoc","u_suong","u_ly","u_trang","u_nho"],attend:{},guests:"Đại diện các đơn vị phối hợp",
+    agenda:"Thông qua dự thảo kế hoạch tổ chức\nPhân công nhiệm vụ các bộ phận\nDự trù kinh phí, thời gian chuẩn bị",content:"",conclusion:"",items:[],link:"",status:"scheduled",createdBy:"u_dien",createdAt:D(-1)+" 09:00",updatedAt:D(-1)+" 09:00"}
+  ];
+}
+
+function meetFiltered(){
+  const [a,b]=periodRange(S.mPeriod);
+  let l=DB.meetings.filter(meetVisible).filter(m=>m.date>=a&&m.date<=b);
+  const f=S.mStatus;
+  if(f==="upcoming")l=l.filter(m=>["sched","today"].includes(meetEff(m)));
+  else if(f==="unassigned")l=l.filter(m=>meetEff(m)==="held"&&m.items.some(i=>!hasTask(i)));
+  else if(f)l=l.filter(m=>meetEff(m)===f);
+  if(S.mType)l=l.filter(m=>m.type===S.mType);
+  if(S.mq){const q=norm(S.mq);l=l.filter(m=>norm([m.title,m.code,m.type,m.place,m.agenda,m.content,m.conclusion,m.guests,uname(m.chairId),uname(m.secretaryId),...m.items.map(i=>i.text)].join(" ")).includes(q))}
+  const key=m=>m.date+(m.start||"");
+  const up=l.filter(m=>m.status==="scheduled"&&m.date>=today()).sort((x,y)=>key(x).localeCompare(key(y)));
+  const rest=l.filter(m=>!up.includes(m)).sort((x,y)=>key(y).localeCompare(key(x)));
+  return [...up,...rest];
+}
+
+function pgMeetings(){
+  const all=DB.meetings.filter(meetVisible),l=meetFiltered();
+  const cnt=k=>all.filter(m=>meetEff(m)===k).length;
+  const unassigned=all.filter(m=>meetEff(m)==="held").reduce((n,m)=>n+m.items.filter(i=>!hasTask(i)).length,0);
+  const cards=[["Tổng số cuộc họp",all.length,"var(--brand)","trong phạm vi bạn xem",""],["Sắp diễn ra",cnt("sched")+cnt("today"),"var(--doing)","gồm họp hôm nay","upcoming"],["Chờ ghi biên bản",cnt("pending"),"var(--over)","đã quá ngày họp","pending"],["Chỉ đạo chưa giao việc",unassigned,"var(--warn)","có thể chuyển thành nhiệm vụ","unassigned"]];
+  const sel=(id,opts,val)=>`<select id="${id}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${val===v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+  const filt=S.mStatus||S.mType||S.mq||S.mPeriod!=="all";
+  let h=`<div class="pagehead"><h1>Nội dung cuộc họp</h1><div class="sp"></div>
+   <button class="btn" data-act="m_csv">${icon("dl")}Xuất Excel</button>
+   ${canCreateMeet()?`<button class="btn pri" data-act="m_new">${icon("plus")}Tạo cuộc họp</button>`:""}</div>
+  <div class="grid g4" style="margin-bottom:16px">${cards.map(([lb,v,col,s,f])=>`<div class="card kpi" style="--c:${col}" data-act="m_kpi" data-f="${f}"><small>${lb}</small><b>${v}</b><span style="color:var(--muted);font-size:12px">${s}</span></div>`).join("")}</div>
+  <div class="toolbar"><input type="search" id="mq" placeholder="Tìm theo tên, nội dung, kết luận, địa điểm…" value="${esc(S.mq)}">
+   ${sel("m_fs",[["","Tất cả trạng thái"],["upcoming","Sắp diễn ra / hôm nay"],["pending","Chờ ghi biên bản"],["held","Đã họp"],["cancelled","Đã hủy"],["unassigned","Còn chỉ đạo chưa giao việc"]],S.mStatus)}
+   ${sel("m_ft",[["","Mọi loại cuộc họp"],...MTYPES.map(t=>[t,t])],S.mType)}
+   ${sel("m_fp",Object.entries(PERIODS),S.mPeriod)}
+   <span style="color:var(--muted);font-size:12.5px">${l.length} cuộc họp</span>${filt?`<button class="btn sm ghost" data-act="m_clear">Xóa lọc</button>`:""}</div>`;
+  if(!l.length){
+    h+=`<div class="card empty">${all.length?"Không có cuộc họp phù hợp bộ lọc.":"Chưa có cuộc họp nào."}${!all.length&&canCreateMeet()?`<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="m_new">${icon("plus")}Tạo cuộc họp đầu tiên</button>${isHead(S.me)&&!DB.meetings.length?`<button class="btn" data-act="m_sample">Nạp 2 cuộc họp mẫu</button>`:""}</div>`:""}</div>`;
+    return h;
+  }
+  h+=`<div class="card" style="padding:0"><div class="scroll-x"><table class="tbl"><thead><tr><th>Mã</th><th>Cuộc họp</th><th>Thời gian</th><th>Địa điểm</th><th>Chủ trì / Thư ký</th><th>Chỉ đạo</th><th>Trạng thái</th></tr></thead><tbody>
+  ${l.map(m=>{const n=m.items.length,k=m.items.filter(hasTask).length;return `<tr class="click" data-act="m_open" data-id="${m.id}"><td style="color:var(--muted);font-size:12px">${m.code}</td><td><div class="t-title">${esc(m.title)}</div><div class="t-sub">${esc(m.type)}</div></td><td style="white-space:nowrap">${fmt(m.date)}<div class="t-sub">${tRange(m)}</div></td><td>${esc(m.place||"—")}</td><td>${person(U(m.chairId))}<div class="t-sub">Thư ký: ${esc(uname(m.secretaryId))}</div></td><td>${n?`${n} mục<div class="t-sub">${k}/${n} đã giao việc</div>`:"—"}</td><td>${mBadge(m)}</td></tr>`}).join("")}
+  </tbody></table></div></div>`;
+  return h;
+}
+
+function meetDetail(id){
+  const m=MT(id);if(!m)return;
+  const edit=canEditMeet(m),lead=isLead(S.me);
+  const people=m.attendees.map(U).filter(Boolean);
+  const attOpt=v=>[["","Chưa điểm danh"],...Object.entries(ATT).map(([k,x])=>[k,x[0]])].map(([k,t])=>`<option value="${k}" ${(v||"")===k?"selected":""}>${t}</option>`).join("");
+  const present=people.filter(u=>m.attend[u.id]==="present").length;
+  const attRows=people.map(u=>{const v=m.attend[u.id]||"";return `<tr><td>${person(u)}</td><td>${esc(u.title)}${u.id===m.chairId?" · <b>Chủ trì</b>":""}${u.id===m.secretaryId?" · <b>Thư ký</b>":""}</td><td>${edit?`<select class="m-att" data-m="${m.id}" data-u="${u.id}" style="min-width:150px">${attOpt(v)}</select>`:(v?`<span class="badge" style="--c:${ATT[v][1]}">${ATT[v][0]}</span>`:'<span style="color:var(--muted)">—</span>')}</td></tr>`}).join("");
+  const agenda=(m.agenda||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  const itemRows=m.items.map((it,i)=>{const tk=it.taskId?T(it.taskId):null;
+    const act=tk?`<a style="cursor:pointer;color:var(--brand);font-weight:600" data-act="m_task" data-t="${tk.id}">${tk.code}</a> ${badge(eff(tk))}`:(lead&&m.status!=="cancelled"?`<button class="btn sm" data-act="m_totask" data-m="${m.id}" data-i="${it.id}">Giao việc</button>`:`<span style="color:var(--muted);font-size:12px">Chưa giao việc</span>`);
+    return `<tr><td>${i+1}</td><td>${esc(it.text)}</td><td>${person(U(it.assigneeId))}</td><td style="white-space:nowrap">${fmt(it.due)}</td><td>${act}</td></tr>`}).join("");
+  const unlinked=m.items.filter(it=>!hasTask(it)).length;
+  const none='<span style="color:var(--muted)">Chưa có nội dung ghi nhận.</span>';
+  const sec=(t,b,extra="")=>`<div class="mt-sec"><h4>${t}<span class="sp"></span>${extra}</h4>${b}</div>`;
+  const link=/^https?:\/\//i.test(m.link||"")?`<a href="${esc(m.link)}" target="_blank" rel="noopener" style="color:var(--brand)">Mở tài liệu</a>`:(m.link?esc(m.link):"—");
+  modal(`${mhead(esc(m.title),`<div style="margin-top:6px;font-weight:400;font-size:12.5px;color:var(--muted)">${m.code} · ${esc(m.type)} · ${mBadge(m)}</div>`)}<div class="m-b">
+   <div class="mt-sec"><div class="mt-info">
+    <div><small>Thời gian</small>${fmt(m.date)} · ${tRange(m)}</div><div><small>Địa điểm</small>${esc(m.place||"—")}</div>
+    <div><small>Chủ trì</small>${person(U(m.chairId))}</div><div><small>Thư ký ghi biên bản</small>${person(U(m.secretaryId))}</div>
+    <div><small>Khách mời / đại biểu khác</small>${esc(m.guests||"—")}</div><div><small>Tài liệu</small>${link}</div></div></div>
+   ${sec("Thành phần tham dự",`<div class="card" style="padding:0"><div class="scroll-x"><table class="tbl"><thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Điểm danh</th></tr></thead><tbody>${attRows||'<tr><td colspan="3" style="color:var(--muted)">Chưa có người tham dự</td></tr>'}</tbody></table></div></div>`,`<span style="font-weight:600;text-transform:none;letter-spacing:0">Có mặt <span id="m_cnt">${present}/${people.length}</span></span>${edit&&people.length?`<button class="btn sm" data-act="m_allpresent" data-m="${m.id}">Tất cả có mặt</button>`:""}`)}
+   ${sec("Chương trình / nội dung họp",agenda.length?`<ol style="margin:0;padding-left:20px;line-height:1.7">${agenda.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:none)}
+   ${sec("Diễn biến, ý kiến thảo luận",m.content?`<div class="mt-box">${esc(m.content)}</div>`:none)}
+   ${sec("Kết luận của chủ trì",m.conclusion?`<div class="mt-box">${esc(m.conclusion)}</div>`:none)}
+   ${sec("Chỉ đạo / nhiệm vụ giao sau họp",m.items.length?`<div class="card" style="padding:0"><div class="scroll-x"><table class="tbl"><thead><tr><th>#</th><th>Nội dung</th><th>Người thực hiện</th><th>Hạn</th><th>Nhiệm vụ</th></tr></thead><tbody>${itemRows}</tbody></table></div></div>`:none,lead&&unlinked&&m.status!=="cancelled"?`<button class="btn sm pri" data-act="m_toall" data-m="${m.id}">Giao việc tất cả (${unlinked})</button>`:"")}
+  </div><div class="m-f">
+   ${canDelMeet(m)?`<button class="btn danger" data-act="m_del" data-m="${m.id}" style="margin-right:auto">Xóa</button>`:""}
+   <button class="btn" data-act="m_export" data-m="${m.id}">${icon("dl")}Xuất biên bản (Word)</button>
+   ${edit&&m.status==="scheduled"?`${m.date>=today()?`<button class="btn" data-act="m_remind" data-m="${m.id}">Nhắc họp</button>`:""}<button class="btn" data-act="m_cancel" data-m="${m.id}">Hủy họp</button><button class="btn ok" data-act="m_held" data-m="${m.id}">Đã họp</button>`:""}
+   ${edit&&m.status==="cancelled"?`<button class="btn" data-act="m_restore" data-m="${m.id}">Khôi phục lịch họp</button>`:""}
+   ${edit?`<button class="btn pri" data-act="m_edit" data-m="${m.id}">Sửa / ghi biên bản</button>`:""}
+   <button class="btn" data-act="closem">Đóng</button></div>`,true);
+}
+function reopenMeet(id){
+  const sel=[".mask",".modal",".m-b"],pos=sel.map(s=>$(s)?.scrollTop||0);
+  meetDetail(id);sel.forEach((s,i)=>{const e=$(s);if(e)e.scrollTop=pos[i]});
+}
+
+const meetAsOpts=sel=>`<option value="">— Người thực hiện —</option>`+DB.users.filter(u=>u.active&&u.role!=="admin").map(u=>`<option value="${u.id}" ${u.id===sel?"selected":""}>${esc(shortName(u.name))}</option>`).join("");
+const meetItemRow=(it={})=>`<div class="mi-row" data-iid="${it.id||""}" data-tid="${it.taskId||""}"><input type="text" class="mi-t" placeholder="Nội dung chỉ đạo / nhiệm vụ" value="${esc(it.text||"")}"><select class="mi-a">${meetAsOpts(it.assigneeId)}</select><input type="date" class="mi-d" value="${esc(it.due||"")}"><button type="button" class="btn sm ghost danger" data-act="m_rmitem" title="Xóa dòng">${icon("x")}</button></div>`;
+
+function meetForm(id){
+  const m=id?MT(id):null;
+  const people=DB.users.filter(u=>u.active&&u.role!=="admin");
+  const opt=sel=>people.map(u=>`<option value="${u.id}" ${u.id===sel?"selected":""}>${esc(shortName(u.name))} – ${esc(u.title)}</option>`).join("");
+  const chairDef=m?m.chairId:(people.find(u=>u.role==="head")||people.find(isLead)||S.me).id;
+  const secDef=m?m.secretaryId:(people.find(isSecretaryRole)||S.me).id;
+  const attSel=m?m.attendees:people.map(u=>u.id);
+  const f=(l,h)=>`<div class="field"><label class="f">${l}</label>${h}</div>`;
+  const ta=(i,r,v,ph="")=>`<textarea id="${i}" rows="${r}" placeholder="${ph}">${esc(v||"")}</textarea>`;
+  modal(`${mhead(m?"Sửa nội dung cuộc họp":"Tạo cuộc họp mới")}<div class="m-b">
+   ${f("Tên cuộc họp *",`<input type="text" id="mf_title" value="${esc(m?.title||"")}" placeholder="VD: Họp giao ban tuần…">`)}
+   <div class="row">${f("Loại cuộc họp",`<select id="mf_type">${MTYPES.map(t=>`<option ${(m?.type||MTYPES[0])===t?"selected":""}>${esc(t)}</option>`).join("")}</select>`)}
+    ${f("Trạng thái",`<select id="mf_st">${[["scheduled","Chưa họp / sắp họp"],["held","Đã họp"],["cancelled","Đã hủy"]].map(([k,t])=>`<option value="${k}" ${(m?.status||"scheduled")===k?"selected":""}>${t}</option>`).join("")}</select>`)}</div>
+   <div class="row">${f("Ngày họp *",`<input type="date" id="mf_date" value="${m?.date||today()}">`)}${f("Giờ bắt đầu",`<input type="time" id="mf_s" value="${m?.start??"08:00"}">`)}${f("Giờ kết thúc",`<input type="time" id="mf_e" value="${m?.end||""}">`)}</div>
+   ${f("Địa điểm",`<input type="text" id="mf_place" value="${esc(m?.place||"")}" placeholder="VD: Phòng họp tầng 2">`)}
+   <div class="row">${f("Chủ trì",`<select id="mf_chair">${opt(chairDef)}</select>`)}${f("Thư ký (ghi biên bản)",`<select id="mf_sec">${opt(secDef)}</select>`)}</div>
+   ${f("Thành phần tham dự",`<div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="btn sm" data-act="m_selall">Chọn tất cả</button><button type="button" class="btn sm" data-act="m_selnone">Bỏ chọn</button></div><div class="ms" id="mf_att">${people.map(u=>`<label><input type="checkbox" value="${u.id}" ${attSel.includes(u.id)?"checked":""}>${esc(shortName(u.name))}</label>`).join("")}</div>`)}
+   ${f("Khách mời / đại biểu khác",`<input type="text" id="mf_guests" value="${esc(m?.guests||"")}" placeholder="VD: Đại diện các đơn vị phối hợp">`)}
+   ${f("Chương trình / nội dung họp (mỗi dòng một nội dung)",ta("mf_agenda",3,m?.agenda))}
+   ${f("Diễn biến, ý kiến thảo luận",ta("mf_content",7,m?.content,"Ghi các ý kiến phát biểu, nội dung thảo luận…"))}
+   ${f("Kết luận của chủ trì",ta("mf_concl",4,m?.conclusion))}
+   <div class="field"><label class="f">Chỉ đạo / nhiệm vụ giao sau họp</label><div id="mf_items">${(m?.items||[]).map(meetItemRow).join("")}</div>
+    <button type="button" class="btn sm" data-act="m_additem">${icon("plus")}Thêm chỉ đạo</button>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">Sau khi lưu, lãnh đạo bấm “Giao việc” để chuyển từng mục thành nhiệm vụ có theo dõi tiến độ.</div></div>
+   ${f("Liên kết tài liệu / file biên bản",`<input type="text" id="mf_link" value="${esc(m?.link||"")}" placeholder="https://…">`)}
+  </div><div class="m-f"><button class="btn" data-act="closem">Hủy</button><button class="btn pri" id="mfOk">${m?"Lưu thay đổi":"Tạo cuộc họp"}</button></div>`,true);
+  if(!m&&!$("#mf_items .mi-row"))$("#mf_items").insertAdjacentHTML("beforeend",meetItemRow({}));
+  $("#mfOk").onclick=()=>{
+    const title=$("#mf_title").value.trim(),date=$("#mf_date").value,start=$("#mf_s").value,end=$("#mf_e").value;
+    if(!title)return toast("Vui lòng nhập tên cuộc họp");
+    if(!date)return toast("Vui lòng chọn ngày họp");
+    if(start&&end&&end<start)return toast("Giờ kết thúc phải sau giờ bắt đầu");
+    const chair=$("#mf_chair").value,sec=$("#mf_sec").value;
+    const att=$$("#mf_att input:checked").map(i=>i.value);
+    [chair,sec].forEach(x=>{if(x&&!att.includes(x))att.push(x)});
+    const items=$$("#mf_items .mi-row").map(r=>({id:r.dataset.iid||uid(),text:$(".mi-t",r).value.trim(),assigneeId:$(".mi-a",r).value,due:$(".mi-d",r).value,taskId:r.dataset.tid||null})).filter(i=>i.text);
+    const content=$("#mf_content").value.trim(),conclusion=$("#mf_concl").value.trim();
+    let status=$("#mf_st").value;
+    if(status==="scheduled"&&(content||conclusion)&&date<=today())status="held";
+    const data={title,type:$("#mf_type").value,date,start,end,place:$("#mf_place").value.trim(),chairId:chair,secretaryId:sec,attendees:att,guests:$("#mf_guests").value.trim(),agenda:$("#mf_agenda").value.trim(),content,conclusion,items,link:$("#mf_link").value.trim(),status};
+    const when=`${fmt(date)}${start?" "+start:""}${data.place?" tại "+data.place:""}`;
+    let cur=m;
+    if(m){
+      const oldAtt=m.attendees.slice(),changed=m.date!==date||m.start!==start||m.place!==data.place;
+      Object.assign(m,data);m.updatedAt=nowStr();
+      Object.keys(m.attend).forEach(k=>{if(!att.includes(k))delete m.attend[k]});
+      if(m.status==="scheduled"&&date>=today()){
+        notify(att.filter(x=>!oldAtt.includes(x)),`📅 Mời họp: ${title} – ${when}`);
+        if(changed)notify(oldAtt.filter(x=>att.includes(x)),`📅 Điều chỉnh lịch họp: ${title} – ${when}`);
+      }
+    }else{
+      const code="CH-"+String(Math.max(0,...DB.meetings.map(x=>+x.code.slice(3)))+1).padStart(4,"0");
+      cur={id:uid(),code,...data,attend:{},createdBy:S.me.id,createdAt:nowStr(),updatedAt:nowStr()};
+      DB.meetings.push(cur);
+      if(status==="scheduled"&&date>=today())notify(att,`📅 Mời họp: ${title} – ${when}`);
+    }
+    save();S.dirty=false;closeModal();render();meetDetail(cur.id);toast(m?"Đã lưu cuộc họp":"Đã tạo cuộc họp");
+  };
+}
+
+function meetToTask(m,it){
+  if(hasTask(it))return "Mục này đã được giao việc";
+  const as=U(it.assigneeId);
+  if(!as||!as.active)return "Chưa chọn người thực hiện – bấm Sửa để chọn";
+  if(!it.due)return "Chưa có hạn hoàn thành – bấm Sửa để nhập";
+  if(it.due<today())return "Hạn hoàn thành đã qua – bấm Sửa để chọn lại hạn";
+  if(as.id===S.me.id)return "Không thể tự giao việc cho chính mình";
+  if(!isHead(S.me)&&as.role!=="staff")return "Bạn chỉ được giao việc cho nhân viên";
+  const code="NV-"+String(Math.max(0,...DB.tasks.map(x=>+x.code.slice(3)))+1).padStart(4,"0");
+  const t={id:uid(),code,title:it.text.length>120?it.text.slice(0,117)+"…":it.text,desc:`Giao từ cuộc họp ${m.code} – ${m.title} (${fmt(m.date)}).\n${it.text}`,assigneeId:as.id,field:"Khác",collab:[],startDate:today(),due:it.due,priority:"mid",weight:1,link:m.link||"",createdBy:S.me.id,createdAt:nowStr(),status:"new",progress:0,checklist:[],comments:[{id:uid(),uid:S.me.id,sys:true,text:`Giao nhiệm vụ (từ cuộc họp ${m.code})`,at:nowStr()}],submittedAt:null,rating:null,fb:"",reworkCount:0,meetingId:m.id};
+  DB.tasks.push(t);it.taskId=t.id;
+  notify(as.id,`${shortName(S.me.name)} giao nhiệm vụ: ${t.title} (hạn ${fmt(t.due)})`,t.id);
+  return null;
+}
+
+function meetDoc(m){
+  const nl=s=>esc(s||"").replace(/\n/g,"<br>");
+  const [y,mo,d]=m.date.split("-");
+  const ppl=m.attendees.map(U).filter(Boolean);
+  const agenda=(m.agenda||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  const ch=U(m.chairId),sc=U(m.secretaryId);
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(m.code)}</title>
+<style>body{font-family:"Times New Roman",serif;font-size:13pt;line-height:1.4}h1{text-align:center;font-size:16pt;margin:14pt 0 4pt}.c{text-align:center}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;font-size:12pt;vertical-align:top}.nb td{border:none}</style></head><body>
+<p class="c"><b>${esc((DB.settings.orgName||"").toUpperCase())}</b></p>
+<h1>BIÊN BẢN CUỘC HỌP</h1><p class="c"><b>${esc(m.title)}</b></p>
+<p><b>Thời gian:</b> ${m.start?esc(m.start)+(m.end?" – "+esc(m.end):"")+", ":""}ngày ${d} tháng ${mo} năm ${y}</p>
+<p><b>Địa điểm:</b> ${esc(m.place||"")}</p>
+<p><b>Chủ trì:</b> ${esc(ch?ch.name+" – "+ch.title:"")}</p>
+<p><b>Thư ký:</b> ${esc(sc?sc.name+" – "+sc.title:"")}</p>
+<p><b>Thành phần tham dự:</b> ${ppl.length} người${m.guests?"; khách mời: "+esc(m.guests):""}</p>
+<table><tr><th>STT</th><th>Họ và tên</th><th>Chức vụ</th><th>Điểm danh</th></tr>${ppl.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(u.name)}</td><td>${esc(u.title)}</td><td>${m.attend[u.id]?ATT[m.attend[u.id]][0]:""}</td></tr>`).join("")}</table>
+${agenda.length?`<p><b>I. Chương trình, nội dung họp</b></p>${agenda.map((x,i)=>`<p>${i+1}. ${esc(x)}</p>`).join("")}`:""}
+<p><b>II. Diễn biến, ý kiến thảo luận</b></p><p>${nl(m.content)}</p>
+<p><b>III. Kết luận của chủ trì</b></p><p>${nl(m.conclusion)}</p>
+${m.items.length?`<p><b>IV. Nhiệm vụ giao sau cuộc họp</b></p><table><tr><th>STT</th><th>Nội dung</th><th>Người thực hiện</th><th>Hạn hoàn thành</th></tr>${m.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.text)}</td><td>${esc(U(it.assigneeId)?.name||"")}</td><td>${fmt(it.due)}</td></tr>`).join("")}</table>`:""}
+<p>&nbsp;</p><table class="nb"><tr><td class="c"><b>THƯ KÝ</b><br><br><br><br>${esc(sc?.name||"")}</td><td class="c"><b>CHỦ TRÌ</b><br><br><br><br>${esc(ch?.name||"")}</td></tr></table>
+</body></html>`;
+}
+
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-act^='m_']");if(!el)return;
+  const a=el.dataset.act,d=el.dataset,m=d.m?MT(d.m):null;
+  switch(a){
+    case"m_new":meetForm();break;
+    case"m_sample":DB.meetings.push(...makeSampleMeetings());save();render();toast("Đã nạp cuộc họp mẫu");break;
+    case"m_open":meetDetail(d.id);break;
+    case"m_edit":if(m)meetForm(m.id);break;
+    case"m_kpi":S.mStatus=d.f;S.mType="";S.mq="";S.mPeriod="all";render();break;
+    case"m_clear":S.mStatus=S.mType=S.mq="";S.mPeriod="all";render();break;
+    case"m_selall":$$("#mf_att input").forEach(i=>i.checked=true);break;
+    case"m_selnone":$$("#mf_att input").forEach(i=>i.checked=false);break;
+    case"m_additem":$("#mf_items").insertAdjacentHTML("beforeend",meetItemRow({}));break;
+    case"m_rmitem":el.closest(".mi-row").remove();break;
+    case"m_allpresent":if(m&&canEditMeet(m)){m.attendees.forEach(u=>m.attend[u]="present");m.updatedAt=nowStr();save();S.dirty=true;$$(".m-att").forEach(s=>s.value="present");const c=$("#m_cnt");if(c)c.textContent=`${m.attendees.length}/${m.attendees.length}`}break;
+    case"m_totask":{if(!m)break;const it=m.items.find(x=>x.id===d.i);const err=meetToTask(m,it);if(err)return toast(err);save();S.dirty=true;toast("Đã giao việc");reopenMeet(m.id);break}
+    case"m_toall":{if(!m)break;let ok=0;const bad=[];m.items.forEach(it=>{if(hasTask(it))return;const er=meetToTask(m,it);er?bad.push(er):ok++});save();S.dirty=true;toast(ok?`Đã giao ${ok} nhiệm vụ${bad.length?` · ${bad.length} mục chưa giao được: ${bad[0]}`:""}`:(bad[0]||"Không có mục nào cần giao"));reopenMeet(m.id);break}
+    case"m_task":{const tid=d.t;closeModal();if(T(tid))openTask(tid);break}
+    case"m_held":if(m){m.status="held";m.updatedAt=nowStr();save();S.dirty=true;toast("Đã đánh dấu đã họp – hãy ghi biên bản");reopenMeet(m.id)}break;
+    case"m_restore":if(m){m.status="scheduled";m.updatedAt=nowStr();save();S.dirty=true;reopenMeet(m.id)}break;
+    case"m_cancel":if(m)confirmBox("Hủy cuộc họp này? Người tham dự sẽ nhận được thông báo.",()=>{m.status="cancelled";m.updatedAt=nowStr();notify(m.attendees,`❌ Hủy họp: ${m.title} (${fmt(m.date)})`);save();S.dirty=true;meetDetail(m.id)},"Hủy họp");break;
+    case"m_remind":if(m){const n=m.attendees.filter(x=>x!==S.me.id).length;notify(m.attendees,`🔔 Nhắc họp: ${m.title} – ${fmt(m.date)}${m.start?" "+m.start:""}${m.place?" tại "+m.place:""}`);save();toast(`Đã gửi nhắc họp tới ${n} người`)}break;
+    case"m_del":if(m)confirmBox(`Xóa vĩnh viễn cuộc họp <b>${esc(m.title)}</b>? Các nhiệm vụ đã giao từ cuộc họp này vẫn được giữ lại.`,()=>{DB.meetings=DB.meetings.filter(x=>x.id!==m.id);save();S.dirty=false;render();toast("Đã xóa cuộc họp")},"Xóa");break;
+    case"m_export":if(m)download(`bien-ban-hop-${m.code}.doc`,meetDoc(m),"application/msword");break;
+    case"m_csv":{const rows=[["Mã","Tên cuộc họp","Loại","Ngày","Giờ","Địa điểm","Chủ trì","Thư ký","Số người mời","Có mặt","Trạng thái","Kết luận","Số chỉ đạo","Đã giao việc"],...meetFiltered().map(x=>[x.code,x.title,x.type,fmt(x.date),tRange(x),x.place,U(x.chairId)?.name,U(x.secretaryId)?.name,x.attendees.length,x.attendees.filter(u=>x.attend[u]==="present").length,MST[meetEff(x)].l,x.conclusion,x.items.length,x.items.filter(hasTask).length])];download(`cuoc-hop-${today()}.csv`,csv(rows),"text/csv;charset=utf-8");break}
+  }
+});
+document.addEventListener("input",e=>{
+  if(e.target.id==="mq"){S.mq=e.target.value;const p=e.target.selectionStart;render();const n=$("#mq");n.focus();n.setSelectionRange(p,p)}
+});
+document.addEventListener("change",e=>{
+  const t=e.target,id=t.id;
+  if(id==="m_fs"){S.mStatus=t.value;render()}
+  if(id==="m_ft"){S.mType=t.value;render()}
+  if(id==="m_fp"){S.mPeriod=t.value;render()}
+  if(t.classList&&t.classList.contains("m-att")){
+    const m=MT(t.dataset.m);if(!m||!canEditMeet(m))return;
+    if(t.value)m.attend[t.dataset.u]=t.value;else delete m.attend[t.dataset.u];
+    m.updatedAt=nowStr();save();S.dirty=true;
+    const c=$("#m_cnt");if(c)c.textContent=`${m.attendees.filter(u=>m.attend[u]==="present").length}/${m.attendees.length}`;
+  }
+});
 
 /* ============ EVENTS ============ */
 document.addEventListener("click",e=>{
@@ -1246,7 +1533,7 @@ document.addEventListener("click",e=>{
     case"saveprofile":S.me.phone=$("#sp_p").value.trim();S.me.email=$("#sp_e").value.trim();save();toast("Đã lưu thông tin");break;
     case"changepw":{const o=$("#pw0").value,n=$("#pw1").value;if(S.me.pass!==hash(o))return toast("Mật khẩu hiện tại không đúng");if(n.length<6)return toast("Mật khẩu mới tối thiểu 6 ký tự");if(n!==$("#pw2").value)return toast("Nhập lại mật khẩu không khớp");S.me.pass=hash(n);log("Đổi mật khẩu");save();toast("Đã đổi mật khẩu");render();break}
     case"backup":download(`backup-nhiemvu-${today()}.json`,JSON.stringify(DB),"application/json");break;
-    case"clearTasks":confirmBox("Xóa toàn bộ nhiệm vụ để bắt đầu sử dụng thật?",()=>{DB.tasks=[];DB.notes=[];log("Xóa toàn bộ nhiệm vụ");save();render();toast("Đã xóa")},"Xóa hết");break;
+    case"clearTasks":confirmBox("Xóa toàn bộ nhiệm vụ và cuộc họp mẫu để bắt đầu sử dụng thật?",()=>{DB.tasks=[];DB.notes=[];DB.meetings=[];log("Xóa toàn bộ nhiệm vụ");save();render();toast("Đã xóa")},"Xóa hết");break;
     case"resetAll":confirmBox("Đặt lại toàn bộ hệ thống về dữ liệu mẫu ban đầu (mật khẩu về 112233)?",()=>{DB=seedDB();normalize();save();flush().then(()=>{localStorage.removeItem(SKEY);location.reload()})},"Đặt lại");break;
   }
 });
@@ -1271,10 +1558,143 @@ document.addEventListener("pointerdown",e=>{
 $("#loginForm").addEventListener("submit",login);
 window.addEventListener("hashchange",()=>{const r=location.hash.slice(1);if(S.me&&r&&r!==S.route&&TITLES[r]){S.route=r;render()}});
 
-/* V2: lưu dữ liệu cục bộ trên trình duyệt, không dùng Firebase */
-const setSync=()=>{};
-const flush=()=>Promise.resolve();
-function afterRemote(){}
+/* ============ FIREBASE / FIRESTORE – ĐỒNG BỘ DỮ LIỆU ============ */
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyCY53JJTdtkF2sbr-YkTeUIo0rwHzoRlAo",
+  authDomain:"hrcbccv.firebaseapp.com",
+  projectId:"hrcbccv",
+  storageBucket:"hrcbccv.firebasestorage.app",
+  messagingSenderId:"815004647044",
+  appId:"1:815004647044:web:c52eb57d115dfd3acb4cd1",
+  measurementId:"G-B1H4YE81NX"
+};
+const FB_COLLS=["users","tasks","meetings","notes"];   // mỗi bản ghi = 1 document, id = id bản ghi
+const FB_CLIENT=uid()+uid();                            // đánh dấu bản ghi do máy này ghi, để bỏ qua "tiếng vang"
+const ser=o=>JSON.stringify(o,(k,v)=>(v&&typeof v==="object"&&!Array.isArray(v))?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const clean=o=>JSON.parse(JSON.stringify(o));
+const stripMeta=d=>{const r=Object.assign({},d);delete r._by;delete r._u;return r};
+const withTO=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg||"timeout")),ms))]);
+
+function setSync(state,msg){
+  FB.status=state;const b=document.getElementById("syncBadge");if(!b)return;
+  b.className="sync "+state;b.title=(msg||"")+(state==="local"||state==="error"?" — bấm để thử kết nối lại":"");
+  b.querySelector("em").textContent={online:"Đã đồng bộ",saving:"Đang lưu…",connecting:"Đang kết nối…",local:"Cục bộ",error:"Lỗi đồng bộ"}[state]||"";
+}
+const fbErrMsg=e=>e&&e.code==="permission-denied"?"Firestore từ chối quyền truy cập – hãy kiểm tra Rules / bật Anonymous Auth":(e&&e.message)||"Không rõ lỗi";
+
+async function cloudInit(){
+  if(!window.firebase){setSync("local","Không tải được Firebase (có thể đang offline) – đang dùng dữ liệu trên máy này");return}
+  setSync("connecting");
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+    FB.db=firebase.firestore();
+    try{await withTO(firebase.auth().signInAnonymously(),7000,"auth-timeout");FB.authOk=true}
+    catch(e){FB.authOk=false;console.warn("Anonymous auth:",e.code||e.message)}
+    const snaps=await withTO(Promise.all([...FB_COLLS.map(c=>FB.db.collection(c).get()),FB.db.doc("meta/settings").get()]),10000,"Không kết nối được máy chủ Firebase");
+    if(FB.aborted)return;
+    const sd=snaps[FB_COLLS.length];
+    if(snaps[0].empty&&!sd.exists){
+      FB.last={users:{},tasks:{},meetings:{},notes:{},settings:""};   // lần đầu: đẩy dữ liệu hiện có trên máy lên đám mây
+      await withTO(pushDiff(),15000,"Không ghi được dữ liệu lên Firebase");
+    }else{
+      try{localStorage.setItem(KEY+"_before_cloud",localStorage.getItem(KEY)||"")}catch(e){}
+      FB_COLLS.forEach((c,i)=>{const arr=snaps[i].docs.map(d=>{const r=stripMeta(d.data());r.id=r.id||d.id;return r});DB[c]=arr;FB.last[c]={};arr.forEach(o=>{FB.last[c][o.id]=ser(o)})});
+      if(sd.exists){DB.settings=sd.data().data||{};FB.last.settings=ser(DB.settings)}
+      normalize();saveLocal();
+    }
+    if(FB.aborted)return;
+    attachListeners();
+    FB.ready=true;setSync("online");scheduleSync();
+  }catch(e){
+    console.warn("Firebase:",e);FB.ready=false;setSync("error",fbErrMsg(e));
+  }
+}
+
+function pushDiff(){
+  if(!FB.db)return Promise.resolve();
+  if(FB.pushP){FB.again=true;return FB.pushP}
+  const run=(async()=>{
+    try{
+      do{
+        FB.again=false;const ops=[];
+        FB_COLLS.forEach(c=>{
+          const byId={};(DB[c]||[]).forEach(o=>{if(o&&o.id)byId[o.id]=o});
+          Object.keys(byId).forEach(id=>{const js=ser(byId[id]);if(FB.last[c][id]!==js)ops.push({t:"set",c,id,o:byId[id],js})});
+          Object.keys(FB.last[c]).forEach(id=>{if(!(id in byId))ops.push({t:"del",c,id})});
+        });
+        const sj=ser(DB.settings);if(sj!==FB.last.settings)ops.push({t:"set",c:"settings",js:sj});
+        if(!ops.length)break;
+        setSync("saving");
+        for(let i=0;i<ops.length;i+=400){
+          const chunk=ops.slice(i,i+400),b=FB.db.batch();
+          chunk.forEach(op=>{
+            if(op.t==="del")b.delete(FB.db.collection(op.c).doc(op.id));
+            else if(op.c==="settings")b.set(FB.db.doc("meta/settings"),{data:clean(DB.settings),_by:FB_CLIENT,_u:Date.now()});
+            else b.set(FB.db.collection(op.c).doc(op.id),Object.assign(clean(op.o),{_by:FB_CLIENT,_u:Date.now()}));
+          });
+          await b.commit();
+          chunk.forEach(op=>{if(op.t==="del")delete FB.last[op.c][op.id];else if(op.c==="settings")FB.last.settings=op.js;else FB.last[op.c][op.id]=op.js});
+        }
+      }while(FB.again);
+      setSync("online");
+    }catch(e){
+      console.warn("Đồng bộ lỗi:",e);setSync("error",fbErrMsg(e));
+      clearTimeout(FB.timer);FB.timer=setTimeout(scheduleSync,8000);
+    }
+  })();
+  FB.pushP=run;
+  run.then(()=>{if(FB.pushP===run)FB.pushP=null});
+  return run;
+}
+function scheduleSync(){if(!FB.ready)return;clearTimeout(FB.timer);FB.timer=setTimeout(pushDiff,500)}
+const flush=()=>{if(!FB.ready)return Promise.resolve();clearTimeout(FB.timer);return pushDiff()};
+
+function attachListeners(){
+  const onErr=e=>{console.warn("Snapshot:",e);setSync("error",fbErrMsg(e))};
+  FB_COLLS.forEach(c=>{
+    FB.db.collection(c).onSnapshot(snap=>{
+      let ch=false;
+      snap.docChanges().forEach(dc=>{
+        const id=dc.doc.id,data=dc.doc.data();
+        if(dc.type==="removed"){
+          const had=DB[c].some(o=>o.id===id);
+          delete FB.last[c][id];
+          if(had){DB[c]=DB[c].filter(o=>o.id!==id);ch=true}
+          return;
+        }
+        if(data._by===FB_CLIENT)return;
+        const rec=stripMeta(data);rec.id=rec.id||id;
+        const js=ser(rec);
+        if(FB.last[c][id]===js)return;
+        const i=DB[c].findIndex(o=>o.id===id);
+        if(i>=0)DB[c][i]=rec;else DB[c].push(rec);
+        FB.last[c][id]=js;ch=true;
+      });
+      if(ch)remoteChanged();
+    },onErr);
+  });
+  FB.db.doc("meta/settings").onSnapshot(s=>{
+    if(!s.exists)return;const d=s.data();if(d._by===FB_CLIENT)return;
+    const st=d.data||{},js=ser(st);if(js===FB.last.settings)return;
+    DB.settings=st;FB.last.settings=js;remoteChanged();
+  },onErr);
+}
+let rcT=null;
+function remoteChanged(){saveLocal();clearTimeout(rcT);rcT=setTimeout(applyRemote,250)}
+function applyRemote(){
+  normalize();
+  if(S.me){
+    const nu=U(S.me.id);
+    if(!nu||!nu.active){toast("Tài khoản của bạn vừa bị khóa hoặc xóa");logout();return}
+    S.me=nu;
+  }else{fillChips();applySettings();return}
+  const ae=document.activeElement;
+  const typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.closest("#page")&&!["mq","fq"].includes(ae.id);
+  if($("#modalRoot").innerHTML.trim()!==""||typing){S.dirty=true;clearTimeout(rcT);rcT=setTimeout(applyRemote,3000);return}
+  S.dirty=false;render();scheduleSync();
+}
+window.addEventListener("beforeunload",()=>{if(FB.ready&&FB.timer)pushDiff()});
+document.addEventListener("click",e=>{if(e.target.closest("#syncBadge")&&(FB.status==="local"||FB.status==="error"))location.reload()});
 
 /* ============ BOOT ============ */
 function startApp(){
@@ -1288,7 +1708,11 @@ function boot(){
   render();
 }
 try{const th=localStorage.getItem("pvhx_theme");if(th)document.documentElement.dataset.theme=th}catch(e){}
-startApp();
+(async()=>{
+  const ov=document.createElement("div");ov.id="cloudBoot";ov.innerHTML="<div><i></i>Đang kết nối dữ liệu…</div>";document.body.appendChild(ov);
+  try{await withTO(cloudInit(),16000,"cloud-timeout")}catch(e){FB.aborted=true;FB.ready=false;setSync("error",fbErrMsg(e));console.warn(e)}
+  ov.remove();startApp();
+})();
 </script>
 </body>
 </html>
